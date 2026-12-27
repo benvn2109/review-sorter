@@ -1,0 +1,19 @@
+@"
+# Data (check the Kaggle licence before committing)
+data/raw/
+
+# Credentials: never commit
+*.key
+*.pem
+service-account*.json
+*credentials*.json
+.env
+
+# Python / Jupyter
+__pycache__/
+.ipynb_checkpoints/
+
+# OS
+Thumbs.db
+desktop.ini
+"@ | Set-Content -Encoding utf8 .gitignore

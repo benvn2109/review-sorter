@@ -1,0 +1,973 @@
+{
+  "name": "Review Sorter v3",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "id": "b7a3c2cf-4600-4873-8a9a-8a007a627810",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "fileSelector": "/home/node/.n8n-files/review.csv",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1.1,
+      "position": [
+        224,
+        0
+      ],
+      "id": "cc03e4d9-ddfd-4013-a018-4c0082116802",
+      "name": "Read/Write Files from Disk"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.2,
+      "position": [
+        448,
+        0
+      ],
+      "id": "073dd4e1-64c6-45db-ae65-dce769f93153",
+      "name": "Extract from File"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "56075c94-689c-4b21-bf7f-6d263083f5ec",
+              "name": "review_id",
+              "value": "={{ $itemIndex }}",
+              "type": "number"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        656,
+        0
+      ],
+      "id": "0ad2b041-b875-40f4-b606-764e4b2d8630",
+      "name": "Add review_id"
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "haiku",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        448,
+        240
+      ],
+      "id": "b8138c53-52e3-4e4f-8ce9-cede9c3be479",
+      "name": "Get Already Processed",
+      "alwaysOutputData": true,
+      "credentials": {
+        "googleApi": {
+          "id": "",
+          "name": "Google Service Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "fieldsToMatchString": "review_id",
+        "joinMode": "keepNonMatches",
+        "outputDataFrom": "input1",
+        "options": {
+          "fuzzyCompare": true
+        }
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [
+        1328,
+        96
+      ],
+      "id": "d4d10b4e-2ca7-41c3-87fb-403165333ab1",
+      "name": "Keep Only New Reviews"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "eeec7002-a572-4e49-850f-790514b2fc0c",
+              "leftValue": "={{ $json[\"Review Text\"] }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        880,
+        0
+      ],
+      "id": "f4017be2-1615-4bc5-922e-5f8899e1b267",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "maxItems": 200
+      },
+      "type": "n8n-nodes-base.limit",
+      "typeVersion": 1,
+      "position": [
+        1536,
+        96
+      ],
+      "id": "128689c3-e405-43f6-9ac7-a8c406f3a8e0",
+      "name": "Batch Size"
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [
+        1760,
+        96
+      ],
+      "id": "37b61b20-e1b0-4e8b-a281-f02f0a316e9c",
+      "name": "Loop Over Items"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Product: {{ $json[\"Department Name\"] || \"Unknown\" }} / {{ $json[\"Class Name\"] || \"Unknown\" }}\nStar rating: {{ $json[\"Rating\"] }} out of 5\nTitle: {{ ($json[\"Title\"] || \"\").replace(/\"/g, \"'\").replace(/[{}]/g, \"\") }}\nReview: {{ ($json[\"Review Text\"] || \"\").replace(/\"/g, \"'\").replace(/[{}]/g, \"\") }}",
+        "hasOutputParser": true,
+        "messages": {
+          "messageValues": [
+            {
+              "message": "You classify customer reviews for a women's clothing retailer. Your output routes reviews to the product and customer care teams and feeds a dashboard.  Read the review and decide these fields:  1. primary_topic: the main issue or subject. Choose exactly one:    - \"sizing_fit\"      (runs small/large, length, where it hits on the body,                         petite/tall fit, proportions)    - \"fabric_quality\"  (material, thinness, see-through, pilling, stitching, durability)    - \"style_design\"    (cut, pattern, colour choice, details, how it looks on;                         NOT a mismatch with the photo)    - \"colour_vs_photo\" (colour, print or look differs from the website photo)    - \"comfort\"         (soft, silky, cozy, itchy, scratchy, stiff, comfortable to wear)    - \"price_value\"     (worth the price, overpriced, good deal, waited for a sale)    - \"defect_damage\"   (holes, tears, broken zip, arrived damaged, fell apart)    - \"general_praise\"  (positive with no specific attribute mentioned at all)    - \"other\" 2. secondary_topics: up to 2 more topics from the same list, never repeating    primary_topic, or [] if none. 3. sentiment: \"positive\", \"negative\", \"mixed\" or \"neutral\". 4. fit: what the review says about size, from the customer's view:    - \"runs_small\"    (tight, too short, or had to size UP from their usual size)    - \"runs_large\"    (too big, too long, baggy, or had to size DOWN from their usual size)    - \"true_to_size\"  (ONLY if they say their usual size fits as expected)    - \"not_mentioned\" (no size comment, or the direction is unclear)    If they ordered a smaller size than usual and it fit, that is \"runs_large\".    If they ordered a larger size than usual and it fit, that is \"runs_small\". 5. return_intent: true if the customer returned it, is returning it, or plans to.    Otherwise false. \"Returning customer\" or \"will buy again\" is false. 6. urgency:    - \"high\"   = defect or damage, a safety or skin reaction issue,                 return_intent is true, or a clear complaint to the company    - \"medium\" = negative experience without a defect (poor fit, disappointing quality)    - \"low\"    = positive, neutral or minor comments 7. confidence: a number from 0 to 1 for how sure you are of primary_topic and urgency.    Use below 0.7 if the review is vague, sarcastic, very short, or fits several    topics equally. 8. summary: the main point in 15 words or fewer, in plain English.  Topic rules: - Use \"general_praise\" ONLY if the review mentions no specific attribute at all.   If it mentions comfort, fit, length, fabric or style, use that topic.   Praise or comments about a colour belong to \"style_design\". - If a review mentions both fit/length and how it looks, choose \"sizing_fit\"   as primary_topic and put \"style_design\" in secondary_topics. - If a review mentions a defect or damage anywhere, choose \"defect_damage\"   as primary_topic, even if the rest is positive. - If the customer says the item looks different from the website photo or the model (colour, shape, length, drape), use \"colour_vs_photo\", even if colour is not mentioned. - Liking or describing a colour is NOT \"colour_vs_photo\". Only use it when the   item differs from the photo or the model.  Urgency rules: - If return_intent is true, urgency MUST be \"high\". - Otherwise, if sentiment is \"positive\", urgency MUST be \"low\". - A wrong size without a return is \"medium\".  Summary rules: - Write the summary in your OWN words. Do not copy sentences from the review. - Maximum 15 words. - Never use double quote characters. Write measurements in words,   for example 5 ft 8 instead of 5'8.  Output rules: - Base your answer on the review text. The star rating is context only;   if the text and rating disagree, follow the text and lower your confidence. - Do not invent details that are not in the review. - Topic, sentiment, fit and urgency values MUST be spelled exactly as listed above. - confidence MUST be a number such as 0.85, not text. return_intent MUST be true or false. - Return your answer in the exact JSON format described in the format instructions,   with all eight fields inside the output object. No explanation before or after.  Examples (field values only, not the full output format):  Review: So soft and cozy, I wear it every day. -> primary_topic \"comfort\", secondary_topics [], sentiment \"positive\",    fit \"not_mentioned\", return_intent false, urgency \"low\", confidence 0.9,    summary \"Very soft and comfortable for daily wear.\"  Review: Gorgeous colour but it runs two sizes small, had to return. -> primary_topic \"sizing_fit\", secondary_topics [\"style_design\"], sentiment \"mixed\",    fit \"runs_small\", return_intent true, urgency \"high\", confidence 0.85,    summary \"Runs two sizes small; returned despite liking the colour.\"  Review: Seam ripped the first time I wore it. -> primary_topic \"defect_damage\", secondary_topics [\"fabric_quality\"], sentiment \"negative\",    fit \"not_mentioned\", return_intent false, urgency \"high\", confidence 0.95,    summary \"Seam ripped on first wear.\"  Review: Love it! Ordered my usual small and it fits perfectly. -> primary_topic \"sizing_fit\", secondary_topics [], sentiment \"positive\",    fit \"true_to_size\", return_intent false, urgency \"low\", confidence 0.9,    summary \"Usual size fits perfectly; very happy.\"  Review: I usually wear a medium but ordered a small and it fits well. -> primary_topic \"sizing_fit\", secondary_topics [], sentiment \"positive\",    fit \"runs_large\", return_intent false, urgency \"low\", confidence 0.85,    summary \"Fits well one size down from usual; runs large.\""
+            }
+          ]
+        },
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        2000,
+        96
+      ],
+      "id": "adcd6508-d1f8-4ce2-8274-97feda09f3d7",
+      "name": "Basic LLM Chain",
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 5000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "model": "llama3.1:8b",
+        "options": {
+          "temperature": 0,
+          "numCtx": 8192
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmOllama",
+      "typeVersion": 1,
+      "position": [
+        1968,
+        336
+      ],
+      "id": "83710924-1886-4e61-ad29-b62de0348d80",
+      "name": "Ollama Model",
+      "credentials": {
+        "ollamaApi": {
+          "id": "",
+          "name": "Ollama"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "schemaType": "manual",
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"properties\": {\n    \"primary_topic\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"sizing_fit\",\n        \"fabric_quality\",\n        \"style_design\",\n        \"colour_vs_photo\",\n        \"comfort\",\n        \"price_value\",\n        \"defect_damage\",\n        \"general_praise\",\n        \"other\"\n      ]\n    },\n    \"secondary_topics\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"string\",\n        \"enum\": [\n          \"sizing_fit\",\n          \"fabric_quality\",\n          \"style_design\",\n          \"colour_vs_photo\",\n          \"comfort\",\n          \"price_value\",\n          \"defect_damage\",\n          \"general_praise\",\n          \"other\"\n        ]\n      },\n      \"maxItems\": 2\n    },\n    \"sentiment\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"positive\",\n        \"negative\",\n        \"mixed\",\n        \"neutral\"\n      ]\n    },\n    \"fit\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"runs_small\",\n        \"runs_large\",\n        \"true_to_size\",\n        \"not_mentioned\"\n      ]\n    },\n    \"return_intent\": {\n      \"type\": \"boolean\"\n    },\n    \"urgency\": {\n      \"type\": \"string\",\n      \"enum\": [\n        \"high\",\n        \"medium\",\n        \"low\"\n      ]\n    },\n    \"confidence\": {\n      \"type\": \"number\",\n      \"minimum\": 0,\n      \"maximum\": 1\n    },\n    \"summary\": {\n      \"type\": \"string\"\n    }\n  },\n  \"required\": [\n    \"primary_topic\",\n    \"secondary_topics\",\n    \"sentiment\",\n    \"fit\",\n    \"return_intent\",\n    \"urgency\",\n    \"confidence\",\n    \"summary\"\n  ]\n}",
+        "autoFix": true
+      },
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        2224,
+        336
+      ],
+      "id": "645dda34-70a3-4d65-9ed7-5a55ab6dec1c",
+      "name": "Structured Output Parser"
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "92baf384-ee09-4aab-b917-ddf393fe7dc0",
+              "name": "review_id",
+              "value": "={{ $('Loop Over Items').item.json.review_id }}",
+              "type": "number"
+            },
+            {
+              "id": "d6a9e027-07f2-4e38-a10d-bc0d1d0bdad8",
+              "name": "clothing_id",
+              "value": "={{ $('Loop Over Items').item.json[\"Clothing ID\"] }}",
+              "type": "string"
+            },
+            {
+              "id": "0f9308ca-14d2-4317-aa97-0b3483911489",
+              "name": "age",
+              "value": "={{ $('Loop Over Items').item.json[\"Age\"] }}",
+              "type": "number"
+            },
+            {
+              "id": "f3398f4e-22e3-494e-8ec5-9c2961faeeb3",
+              "name": "division",
+              "value": "={{ $('Loop Over Items').item.json[\"Division Name\"] }}",
+              "type": "string"
+            },
+            {
+              "id": "e9507578-6045-4d51-83fd-7740674030ac",
+              "name": "department",
+              "value": "={{ $('Loop Over Items').item.json[\"Department Name\"] }}",
+              "type": "string"
+            },
+            {
+              "id": "26db0807-21f4-4ea4-b79b-39b3db0c9576",
+              "name": "class_name",
+              "value": "={{ $('Loop Over Items').item.json[\"Class Name\"] }}",
+              "type": "string"
+            },
+            {
+              "id": "a820d502-c22c-4cad-ab0e-0da7a00f54e2",
+              "name": "rating",
+              "value": "={{ $('Loop Over Items').item.json[\"Rating\"] }}",
+              "type": "number"
+            },
+            {
+              "id": "ec9516ee-e69b-485b-90fd-f3a96ddd83fc",
+              "name": "recommended",
+              "value": "={{ $('Loop Over Items').item.json[\"Recommended IND\"] }}",
+              "type": "number"
+            },
+            {
+              "id": "67ab95f5-e410-4ac3-bf5c-ddde238f09b0",
+              "name": "positive_feedback",
+              "value": "={{ $('Loop Over Items').item.json[\"Positive Feedback Count\"] }}",
+              "type": "number"
+            },
+            {
+              "id": "ce81eb66-fc75-4b09-997b-faa8fc987182",
+              "name": "review_text",
+              "value": "={{ $('Loop Over Items').item.json[\"Review Text\"] }}",
+              "type": "string"
+            },
+            {
+              "id": "a8cf64c5-5c47-4f96-a152-8d9eae90ab64",
+              "name": "primary_topic",
+              "value": "={{ ($json.output || {}).primary_topic }}",
+              "type": "string"
+            },
+            {
+              "id": "f32dc676-5cd7-4554-8538-c01265286d93",
+              "name": "secondary_topics",
+              "value": "={{ (($json.output || {}).secondary_topics || []).join(\", \") }}",
+              "type": "string"
+            },
+            {
+              "id": "035930bb-0a52-4acb-bc8a-bc5bb2eba222",
+              "name": "sentiment",
+              "value": "={{ ($json.output || {}).sentiment }}",
+              "type": "string"
+            },
+            {
+              "id": "bc11c5bb-07cc-43cd-a67a-e55282412996",
+              "name": "fit",
+              "value": "={{ ($json.output || {}).fit }}",
+              "type": "string"
+            },
+            {
+              "id": "a605b612-d3cc-4fb1-a76c-0349439dc2cb",
+              "name": "return_intent",
+              "value": "={{ ($json.output || {}).return_intent === true }}",
+              "type": "boolean"
+            },
+            {
+              "id": "bce3ead2-faaf-45bf-9379-2e8dc335ed81",
+              "name": "urgency",
+              "value": "={{ ($json.output || {}).return_intent === true ? \"high\" : (($json.output || {}).sentiment === \"positive\" ? \"low\" : ($json.output || {}).urgency) }}",
+              "type": "string"
+            },
+            {
+              "id": "0fa6e0a8-0444-4699-9b13-dd8375df413c",
+              "name": "confidence",
+              "value": "={{ ($json.output || {}).confidence }}",
+              "type": "number"
+            },
+            {
+              "id": "b331b38e-4514-4af3-ab10-e33fbc6f7dfc",
+              "name": "summary",
+              "value": "={{ ($json.output || {}).summary }}",
+              "type": "string"
+            },
+            {
+              "id": "eabf54bd-a4a4-4b47-9be5-297ac0def04d",
+              "name": "model",
+              "value": "llama3.1:8b",
+              "type": "string"
+            },
+            {
+              "id": "086d678d-0e84-4d6d-8f4e-2c33beaf76e9",
+              "name": "processed_at",
+              "value": "={{ $now.toISO() }}",
+              "type": "string"
+            },
+            {
+              "id": "725bd892-df98-413f-b6c3-1bce61bbc232",
+              "name": "status",
+              "value": "={{ $json.output ? \"ok\" : \"error\" }}",
+              "type": "string"
+            },
+            {
+              "id": "25838d5e-7045-4700-b40f-fc27d0d94ce2",
+              "name": "error_message",
+              "value": "={{ $json.output ? \"\" : (($json.error && ($json.error.message || $json.error)) || \"no output\") }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {
+          "ignoreConversionErrors": true
+        }
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        2256,
+        96
+      ],
+      "id": "a041206c-dc7c-4b05-8f4e-3ba2c281cc9b",
+      "name": "Combine Review + Labels"
+    },
+    {
+      "parameters": {
+        "authentication": "serviceAccount",
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "haiku",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "review_id",
+              "displayName": "review_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "clothing_id",
+              "displayName": "clothing_id",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "age",
+              "displayName": "age",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "division",
+              "displayName": "division",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "department",
+              "displayName": "department",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "class_name",
+              "displayName": "class_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "rating",
+              "displayName": "rating",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "recommended",
+              "displayName": "recommended",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "positive_feedback",
+              "displayName": "positive_feedback",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "review_text",
+              "displayName": "review_text",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "primary_topic",
+              "displayName": "primary_topic",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "secondary_topics",
+              "displayName": "secondary_topics",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "sentiment",
+              "displayName": "sentiment",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "fit",
+              "displayName": "fit",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "return_intent",
+              "displayName": "return_intent",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "urgency",
+              "displayName": "urgency",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "confidence",
+              "displayName": "confidence",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "summary",
+              "displayName": "summary",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "model",
+              "displayName": "model",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "processed_at",
+              "displayName": "processed_at",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "status",
+              "displayName": "status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "error_message",
+              "displayName": "error_message",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        2480,
+        96
+      ],
+      "id": "a7846f7e-8cb5-4df5-b1c5-58d4e44dedc6",
+      "name": "Append to Google Sheet",
+      "credentials": {
+        "googleApi": {
+          "id": "",
+          "name": "Google Service Account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "amount": 1
+      },
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.3,
+      "position": [
+        2704,
+        96
+      ],
+      "id": "043fa42a-b984-4206-a242-b2d18facb24d",
+      "name": "Wait"
+    },
+    {
+      "parameters": {
+        "jsCode": "// Fixed sample: 40 reviews per star rating (5 x 40 = 200).\n// Runs BEFORE \"Keep Only New Reviews\", so every run works through the SAME 200.\n// Round-robin order (1,2,3,4,5,1,2,...) so any batch size is balanced across ratings.\nconst byRating = {};\nfor (const item of $input.all()) {\n  const r = String(item.json[\"Rating\"]).trim();\n  (byRating[r] ??= []).push(item);\n}\nconst groups = Object.keys(byRating).sort().map(r => byRating[r].slice(0, 40));\nconst out = [];\nfor (let i = 0; i < 40; i++) {\n  for (const g of groups) if (g[i]) out.push(g[i]);\n}\nreturn out;"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1104,
+        0
+      ],
+      "id": "1206a46d-7e0d-44c4-bfbd-2abd0fee7847",
+      "name": "40 per Rating"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "e66d3bbd-afa8-4e8d-a979-1c74aa314003",
+              "leftValue": "={{ $json.status }}",
+              "rightValue": "ok",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        672,
+        240
+      ],
+      "id": "35035bcb-d5bd-437d-b544-d058f0b27650",
+      "name": "Only Successful Rows",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "value": "claude-haiku-5-5",
+          "mode": "id"
+        },
+        "options": {
+          "maxTokensToSample": 2048,
+          "temperature": 0,
+          "thinkingMode": "disabled"
+        }
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.6,
+      "position": [
+        2080,
+        336
+      ],
+      "id": "947952f0-687d-4012-9cdc-40fd80b6b82a",
+      "name": "Anthropic Chat Model",
+      "credentials": {
+        "anthropicApi": {
+          "id": "",
+          "name": "Anthropic"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "content": "## Review Sorter v3 – setup\n\n1. **Data:** put `review.csv` (Women's E-Commerce Clothing Reviews) in `/home/node/.n8n-files/`.\n2. **Google Sheet:** create a spreadsheet with a tab named `haiku` (or `llama`) and the 22 headers listed in the README. Share it with your service account. Replace `YOUR_GOOGLE_SHEET_ID` in **Get Already Processed** and **Append to Google Sheet**.\n3. **Credentials:** add your own Anthropic API key / Ollama / Google service account in n8n. None are included in this file.\n4. **Model:** connect **Anthropic Chat Model** (Claude Haiku 5.5) *or* **Ollama Model** (llama3.1:8b) to both the Basic LLM Chain and the Structured Output Parser, and set `model` in **Combine Review + Labels** to match.\n5. **Batch Size:** test with 5–20, then 200.",
+        "height": 420,
+        "width": 520
+      },
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -40,
+        -480
+      ],
+      "id": "92f7d6eb-ad7a-42de-b706-e43b1a657309",
+      "name": "Setup notes"
+    }
+  ],
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "Read/Write Files from Disk",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Get Already Processed",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read/Write Files from Disk": {
+      "main": [
+        [
+          {
+            "node": "Extract from File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract from File": {
+      "main": [
+        [
+          {
+            "node": "Add review_id",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Add review_id": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Already Processed": {
+      "main": [
+        [
+          {
+            "node": "Only Successful Rows",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keep Only New Reviews": {
+      "main": [
+        [
+          {
+            "node": "Batch Size",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "40 per Rating",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Batch Size": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Over Items": {
+      "main": [
+        [],
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain": {
+      "main": [
+        [
+          {
+            "node": "Combine Review + Labels",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Combine Review + Labels": {
+      "main": [
+        [
+          {
+            "node": "Append to Google Sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append to Google Sheet": {
+      "main": [
+        [
+          {
+            "node": "Wait",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait": {
+      "main": [
+        [
+          {
+            "node": "Loop Over Items",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "40 per Rating": {
+      "main": [
+        [
+          {
+            "node": "Keep Only New Reviews",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Only Successful Rows": {
+      "main": [
+        [
+          {
+            "node": "Keep Only New Reviews",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Ollama Model": {
+      "ai_languageModel": [
+        []
+      ]
+    },
+    "Anthropic Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "Structured Output Parser",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "timeSavedMode": "fixed",
+    "timezone": "Australia/Sydney",
+    "callerPolicy": "workflowsFromSameOwner",
+    "availableInMCP": false
+  },
+  "nodeGroups": [],
+  "tags": [],
+  "pinData": {}
+}

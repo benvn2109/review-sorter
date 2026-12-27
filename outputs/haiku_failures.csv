@@ -1,0 +1,1 @@
+review_id,clothing_id,age,division,department,class_name,rating,recommended,positive_feedback,review_text,primary_topic,secondary_topics,sentiment,fit,return_intent,urgency,confidence,summary,model,processed_at,status,error_message
